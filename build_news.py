@@ -30,10 +30,44 @@ FEEDS = [
     ("thunder", "CBS NBA",         "https://www.cbssports.com/rss/headlines/nba/", 8, True),
     ("thunder", "Yahoo NBA",       "https://sports.yahoo.com/nba/rss.xml", 8, True),
 
+    ("top", "Axios",        "https://api.axios.com/feed/", 6, False),
+    ("top", "CBC",          "https://www.cbc.ca/webfeed/rss/rss-topstories", 5, False),
+    ("top", "TIME",         "https://time.com/feed/", 4, False),
+
     ("faith", "RNS",                "https://religionnews.com/feed/", 8, False),
     ("faith", "Christianity Today", "https://www.christianitytoday.com/rss", 7, False),
     ("faith", "Gospel Coalition",   "https://www.thegospelcoalition.org/feed/", 6, False),
     ("faith", "Relevant",           "https://relevantmagazine.com/feed/", 5, False),
+    ("faith", "Religion Unplugged", "https://www.religionunplugged.com/news?format=rss", 5, False),
+    ("faith", "Vatican News",       "https://www.vaticannews.va/en.rss.xml", 4, False),
+    ("faith", "OSV News",           "https://www.osvnews.com/feed/", 4, False),
+    ("faith", "Premier Christian",  "https://www.premier.org.uk/news/feed", 3, False),
+    ("faith", "Intl Christian Conc","https://www.persecution.org/feed/", 3, False),
+    ("faith", "Pew Religion",       "https://www.pewresearch.org/topic/religion/feed/", 4, False),
+    ("faith", "Barna",              "https://www.barna.com/feed/", 4, False),
+    ("faith", "Lifeway Research",   "https://research.lifeway.com/feed/", 4, False),
+    ("faith", "State of the Bible", "https://stateofthebible.org/feed", 3, False),
+    ("faith", "Springtide",         "https://springtideresearch.org/feed/", 3, False),
+    ("faith", "Axis",               "https://axis.org/feed/", 4, False),
+    ("faith", "FEED",               "https://feed.bible/feed/", 3, False),
+    ("faith", "OneHope",            "https://onehope.net/feed/", 2, False),
+    ("faith", "Angus Reid",         "https://angusreid.org/feed/", 3, False),
+    ("faith", "Canadian Bible Soc", "https://biblesociety.ca/feed/", 2, False),
+    ("faith", "Comment",            "https://comment.org/feed/", 3, False),
+    ("faith", "ERLC",               "https://erlc.com/feed/", 4, False),
+    ("faith", "Church in Need",     "https://www.churchinneed.org/feed/", 3, False),
+    # Open Doors answers browsers but rate-limits GitHub's runners (HTTP 429), so this
+    # usually contributes nothing here. Kept so the phone, which fetches through a CORS
+    # proxy, can still pick it up on a live refresh.
+    ("faith", "Open Doors",         "https://www.opendoorsus.org/feed/", 3, False),
+
+    ("bible", "Biblical Arch Soc",  "https://www.biblicalarchaeology.org/feed/", 6, False),
+    ("bible", "Bible Arch Report",  "https://biblearchaeologyreport.com/feed/", 4, False),
+    ("bible", "BiblePlaces",        "https://www.bibleplaces.com/blog/feed/", 4, False),
+    ("bible", "ABR",                "https://biblearchaeology.org/feed", 4, False),
+    ("bible", "Danny the Digger",   "https://www.dannythedigger.com/feed/", 3, False),
+    ("bible", "Apologetics Canada", "https://apologeticscanada.com/feed/", 4, False),
+    ("bible", "Wycliffe",           "https://www.wycliffe.org/feed", 3, False),
 
     ("tech", "CNBC",         "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", 8, False),
     ("tech", "BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml", 7, False),
@@ -41,17 +75,35 @@ FEEDS = [
     ("tech", "Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", 6, False),
     ("tech", "TechCrunch",   "https://techcrunch.com/feed/", 6, False),
     ("tech", "Engadget",     "https://www.engadget.com/rss.xml", 5, False),
+    ("tech", "Wired",            "https://www.wired.com/feed/rss", 5, False),
+    ("tech", "MIT Tech Review",  "https://www.technologyreview.com/feed/", 4, False),
+    ("tech", "Popular Science",  "https://www.popsci.com/feed/", 3, False),
+    ("tech", "AI and Faith",     "https://aiandfaith.org/feed/", 3, False),
 ]
+
+# Tabs, derived from FEEDS so adding a section in one place is enough. Clustering walks
+# this list, and anything missing from it is dropped from the snapshot entirely.
+# Mirrors CATS in index.html.
+SECTIONS = tuple(dict.fromkeys(f[0] for f in FEEDS))
 
 # Which outlet wins when several cover the same story. Lower number = preferred.
 # Ordered toward straight-reporting outlets that publish without a subscription wall.
 SOURCE_RANK = {
     "BBC": 1, "BBC US": 1, "PBS": 2, "NPR": 3, "NPR National": 3,
     "ABC News": 4, "CBS News": 5,
+    "Axios": 4, "CBC": 5, "TIME": 6,
     "ESPN": 1, "Daily Thunder": 2, "CBS NBA": 3, "Yahoo NBA": 3, "Thunderous Int.": 4,
     "RNS": 1, "Christianity Today": 2, "Gospel Coalition": 3, "Relevant": 4,
+    "Religion Unplugged": 3, "Vatican News": 3, "OSV News": 4, "Premier Christian": 5,
+    "Intl Christian Conc": 5, "Open Doors": 5, "Church in Need": 5,
+    "Pew Religion": 2, "Barna": 3, "Lifeway Research": 3, "Angus Reid": 4,
+    "State of the Bible": 4, "Springtide": 4, "Axis": 5, "FEED": 6, "OneHope": 6,
+    "Canadian Bible Soc": 6, "Comment": 6, "ERLC": 6,
+    "Biblical Arch Soc": 1, "Bible Arch Report": 2, "BiblePlaces": 2, "ABR": 3,
+    "Danny the Digger": 4, "Apologetics Canada": 4, "Wycliffe": 4,
     "CNBC": 1, "BBC Business": 2, "NPR Business": 3,
     "Ars Technica": 4, "TechCrunch": 5, "Engadget": 6,
+    "Wired": 4, "MIT Tech Review": 4, "Popular Science": 6, "AI and Faith": 7,
 }
 
 # Never link to a domain that demands a subscription, even if one is syndicated in.
@@ -59,6 +111,7 @@ PAYWALL_DOMAINS = (
     "wsj.com", "washingtonpost.com", "nytimes.com", "ft.com", "economist.com",
     "bloomberg.com", "theathletic.com", "newyorker.com", "barrons.com",
     "theinformation.com", "seekingalpha.com", "telegraph.co.uk", "thetimes.co.uk",
+    "theatlantic.com", "businessinsider.com", "thefp.com", "theglobeandmail.com",
 )
 
 STOPWORDS = set("""a an the and or but of in on at to for with from by as is are was were be been
@@ -312,7 +365,7 @@ def cluster_stories(items):
     idf = build_idf(items)
 
     clusters = []
-    for cat in ("top", "thunder", "faith", "tech"):
+    for cat in SECTIONS:
         pool = [i for i in items if i["c"] == cat]
         pool.sort(key=lambda x: x["ts"], reverse=True)
         cat_clusters = []

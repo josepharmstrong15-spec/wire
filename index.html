@@ -19,7 +19,7 @@
   :root{
     --bg:#0b0d10; --surface:#14171c; --surface2:#1b1f26; --line:#252b34;
     --txt:#f2f4f7; --dim:#8b95a5; --dim2:#5f6875;
-    --top:#5b9cff; --thunder:#f5a524; --faith:#a78bfa; --tech:#2dd4a7;
+    --top:#5b9cff; --thunder:#f5a524; --faith:#a78bfa; --bible:#e0a97a; --tech:#2dd4a7;
     --live:#ff4d4d;
     --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
   }
@@ -62,7 +62,8 @@
   }
   .tab .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
   .tab[data-k="top"]{--c:var(--top)} .tab[data-k="thunder"]{--c:var(--thunder)}
-  .tab[data-k="faith"]{--c:var(--faith)} .tab[data-k="tech"]{--c:var(--tech)}
+  .tab[data-k="faith"]{--c:var(--faith)} .tab[data-k="bible"]{--c:var(--bible)}
+  .tab[data-k="tech"]{--c:var(--tech)}
   .tab.on{background:var(--c);border-color:var(--c);color:#0b0d10}
   .tab.on .dot{opacity:0;width:0}
   .tab .n{font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
@@ -225,31 +226,79 @@ var FEEDS = [
   {c:"thunder", s:"ESPN NBA",        u:"https://www.espn.com/espn/rss/nba/news",     cap:8, okc:true},
   {c:"thunder", s:"Thunderous Int.", u:"https://thunderousintentions.com/feed/",              cap:4},
 
+  {c:"top", s:"Axios",        u:"https://api.axios.com/feed/",                                cap:6},
+  {c:"top", s:"CBC",          u:"https://www.cbc.ca/webfeed/rss/rss-topstories",              cap:5},
+  {c:"top", s:"TIME",         u:"https://time.com/feed/",                                     cap:4},
+
   {c:"faith", s:"RNS",                u:"https://religionnews.com/feed/",                     cap:8},
   {c:"faith", s:"Christianity Today", u:"https://www.christianitytoday.com/rss",              cap:7},
   {c:"faith", s:"Gospel Coalition",   u:"https://www.thegospelcoalition.org/feed/",           cap:6},
   {c:"faith", s:"Relevant",           u:"https://relevantmagazine.com/feed/",                 cap:5},
+  {c:"faith", s:"Religion Unplugged", u:"https://www.religionunplugged.com/news?format=rss",  cap:5},
+  {c:"faith", s:"Vatican News",       u:"https://www.vaticannews.va/en.rss.xml",              cap:4},
+  {c:"faith", s:"OSV News",           u:"https://www.osvnews.com/feed/",                      cap:4},
+  {c:"faith", s:"Premier Christian",  u:"https://www.premier.org.uk/news/feed",               cap:3},
+  {c:"faith", s:"Intl Christian Conc",u:"https://www.persecution.org/feed/",                  cap:3},
+  // Low-churn: research bodies, denominational and ministry sources. Snapshot only.
+  {c:"faith", s:"Pew Religion",       u:"https://www.pewresearch.org/topic/religion/feed/",   cap:4, live:false},
+  {c:"faith", s:"Barna",              u:"https://www.barna.com/feed/",                        cap:4, live:false},
+  {c:"faith", s:"Lifeway Research",   u:"https://research.lifeway.com/feed/",                 cap:4, live:false},
+  {c:"faith", s:"State of the Bible", u:"https://stateofthebible.org/feed",                   cap:3, live:false},
+  {c:"faith", s:"Springtide",         u:"https://springtideresearch.org/feed/",               cap:3, live:false},
+  {c:"faith", s:"Axis",               u:"https://axis.org/feed/",                             cap:4, live:false},
+  {c:"faith", s:"FEED",               u:"https://feed.bible/feed/",                           cap:3, live:false},
+  {c:"faith", s:"OneHope",            u:"https://onehope.net/feed/",                          cap:2, live:false},
+  {c:"faith", s:"Angus Reid",         u:"https://angusreid.org/feed/",                        cap:3, live:false},
+  {c:"faith", s:"Canadian Bible Soc", u:"https://biblesociety.ca/feed/",                      cap:2, live:false},
+  {c:"faith", s:"Comment",            u:"https://comment.org/feed/",                          cap:3, live:false},
+  {c:"faith", s:"ERLC",               u:"https://erlc.com/feed/",                             cap:4, live:false},
+  {c:"faith", s:"Church in Need",     u:"https://www.churchinneed.org/feed/",                 cap:3, live:false},
+  // Open Doors rate-limits GitHub's runners (HTTP 429), so the snapshot often misses it.
+  // Left in because the phone fetches it through a CORS proxy, where it does answer.
+  {c:"faith", s:"Open Doors",         u:"https://www.opendoorsus.org/feed/",                  cap:3},
+
+  {c:"bible", s:"Biblical Arch Soc",  u:"https://www.biblicalarchaeology.org/feed/",          cap:6},
+  {c:"bible", s:"Bible Arch Report",  u:"https://biblearchaeologyreport.com/feed/",           cap:4, live:false},
+  {c:"bible", s:"BiblePlaces",        u:"https://www.bibleplaces.com/blog/feed/",             cap:4, live:false},
+  {c:"bible", s:"ABR",                u:"https://biblearchaeology.org/feed",                  cap:4, live:false},
+  {c:"bible", s:"Danny the Digger",   u:"https://www.dannythedigger.com/feed/",               cap:3, live:false},
+  {c:"bible", s:"Apologetics Canada", u:"https://apologeticscanada.com/feed/",                cap:4, live:false},
+  {c:"bible", s:"Wycliffe",           u:"https://www.wycliffe.org/feed",                      cap:3, live:false},
 
   {c:"tech", s:"CNBC",         u:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", cap:8},
   {c:"tech", s:"BBC Business", u:"https://feeds.bbci.co.uk/news/business/rss.xml",            cap:7},
   {c:"tech", s:"NPR Business", u:"https://feeds.npr.org/1006/rss.xml",                        cap:6},
   {c:"tech", s:"Ars Technica", u:"https://feeds.arstechnica.com/arstechnica/index",           cap:6},
   {c:"tech", s:"TechCrunch",   u:"https://techcrunch.com/feed/",                              cap:6},
-  {c:"tech", s:"Engadget",     u:"https://www.engadget.com/rss.xml",                          cap:5}
+  {c:"tech", s:"Engadget",     u:"https://www.engadget.com/rss.xml",                          cap:5},
+  {c:"tech", s:"Wired",            u:"https://www.wired.com/feed/rss",                        cap:5},
+  {c:"tech", s:"MIT Tech Review",  u:"https://www.technologyreview.com/feed/",                cap:4},
+  {c:"tech", s:"Popular Science",  u:"https://www.popsci.com/feed/",                          cap:3},
+  {c:"tech", s:"AI and Faith",     u:"https://aiandfaith.org/feed/",                          cap:3, live:false}
 ];
 
 // Which outlet wins when several cover the same story. Lower = preferred.
 var SOURCE_RANK = {
   "BBC":1, "BBC US":1, "PBS":2, "NPR":3, "NPR National":3, "ABC News":4, "CBS News":5,
+  "Axios":4, "CBC":5, "TIME":6,
   "ESPN":1, "Daily Thunder":2, "Thunderous Int.":4,
   "RNS":1, "Christianity Today":2, "Gospel Coalition":3, "Relevant":4,
-  "CNBC":1, "BBC Business":2, "NPR Business":3, "Ars Technica":4, "TechCrunch":5, "Engadget":6
+  "Religion Unplugged":3, "Vatican News":3, "OSV News":4, "Premier Christian":5,
+  "Intl Christian Conc":5, "Open Doors":5, "Church in Need":5,
+  "Pew Religion":2, "Barna":3, "Lifeway Research":3, "Angus Reid":4,
+  "State of the Bible":4, "Springtide":4, "Axis":5, "FEED":6, "OneHope":6,
+  "Canadian Bible Soc":6, "Comment":6, "ERLC":6,
+  "Biblical Arch Soc":1, "Bible Arch Report":2, "BiblePlaces":2, "ABR":3,
+  "Danny the Digger":4, "Apologetics Canada":4, "Wycliffe":4,
+  "CNBC":1, "BBC Business":2, "NPR Business":3, "Ars Technica":4, "TechCrunch":5, "Engadget":6,
+  "Wired":4, "MIT Tech Review":4, "Popular Science":6, "AI and Faith":7
 };
 
 // Never link out to a domain that demands a subscription.
 var PAYWALL_DOMAINS = ["wsj.com","washingtonpost.com","nytimes.com","ft.com","economist.com",
   "bloomberg.com","theathletic.com","newyorker.com","barrons.com","theinformation.com",
-  "seekingalpha.com","telegraph.co.uk","thetimes.co.uk"];
+  "seekingalpha.com","telegraph.co.uk","thetimes.co.uk",
+  "theatlantic.com","businessinsider.com","thefp.com","theglobeandmail.com"];
 
 var STOPWORDS = {};
 ("a an the and or but of in on at to for with from by as is are was were be been being that this " +
@@ -279,6 +328,7 @@ var CATS = [
   {k:"top",     label:"Top"},
   {k:"thunder", label:"Thunder"},
   {k:"faith",   label:"Faith"},
+  {k:"bible",   label:"Bible"},
   {k:"tech",    label:"Money & Tech"}
 ];
 
@@ -577,7 +627,10 @@ function load(){
   });
   loadWeather();
 
-  var tasks = FEEDS.map(function(f, i){
+  // Feeds marked live:false are low-churn (research bodies, ministry blogs). Fetching them
+  // from the phone on every refresh costs CORS-proxy budget for content that changes weekly,
+  // so they are left to the server snapshot, which is rebuilt every 30 minutes anyway.
+  var tasks = FEEDS.filter(function(f){ return f.live !== false; }).map(function(f, i){
     return function(){
       return new Promise(function(res){ setTimeout(res, (i % 4) * 100); })
         .then(function(){ return fetchFeed(f, i); });
@@ -854,8 +907,8 @@ function highlight(text, terms){
 
 function searchResults(terms){
   var v = views(), hits = [];
-  ["top","thunder","faith","tech"].forEach(function(k){
-    (v[k] || []).forEach(function(it){ if(matchesAll(it, terms)) hits.push(it); });
+  CATS.forEach(function(c){
+    (v[c.k] || []).forEach(function(it){ if(matchesAll(it, terms)) hits.push(it); });
   });
   hits.sort(function(a,b){ return b.ts - a.ts; });
   return hits;
@@ -874,16 +927,17 @@ var viewCache = null, viewStamp = -1;
 function views(){
   if(viewCache && viewStamp === state.items.length + state.fetchedAt) return viewCache;
   var v = {};
-  ["top","thunder","faith","tech"].forEach(function(k){
-    v[k] = clusterItems(state.items.filter(function(x){ return x.c === k; }));
+  CATS.forEach(function(c){
+    v[c.k] = clusterItems(state.items.filter(function(x){ return x.c === c.k; }));
   });
   viewCache = v; viewStamp = state.items.length + state.fetchedAt;
   return v;
 }
 
 function counts(){
-  var v = views();
-  return {top:v.top.length, thunder:v.thunder.length, faith:v.faith.length, tech:v.tech.length};
+  var v = views(), n = {};
+  CATS.forEach(function(c){ n[c.k] = (v[c.k] || []).length; });
+  return n;
 }
 
 function renderTabs(){
