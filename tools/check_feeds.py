@@ -1,135 +1,105 @@
 #!/usr/bin/env python3
-"""One-off: probe candidate RSS/Atom URLs for the Bible Nerd News source list.
+"""One-off: round 2 — retry the sources that failed, with alternate paths and
+alternate user-agents. Several round-1 failures were 403s (bot blocking) or
+wrong feed paths rather than dead feeds.
 
-Run on a GitHub runner (the dev container has no outbound access to news hosts).
-For each source it tries candidate URLs in order and reports the first that
-parses as a feed with at least one dated item. Delete this file once the
-surviving feeds have been folded into index.html / build_news.py.
+Run on a GitHub runner; the dev container has no outbound access to news hosts.
+Delete this file once the surviving feeds are folded into the app.
 """
 import concurrent.futures as cf
 import re
 import ssl
 import sys
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
-UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+BROWSER = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+           "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+PLAIN = "wire-headline-reader (github.com/josepharmstrong15-spec/wire)"
+FEEDREADER = "Feedly/1.0 (+https://feedly.com/fetcher.html; like FeedFetcher-Google)"
+AGENTS = [("browser", BROWSER), ("plain", PLAIN), ("feedly", FEEDREADER)]
+
 CTX = ssl.create_default_context()
 CTX.check_hostname = False
 CTX.verify_mode = ssl.CERT_NONE
 
-# (section_guess, display_name, [candidate urls])
+# (section, name, [candidate urls]) — only the round-1 failures, with more paths
 CANDIDATES = [
-    # ---- Bible in its context: voices, archaeology, translation ----
-    ("bible", "BibleProject",        ["https://bibleproject.com/feed/",
-                                      "https://bibleproject.com/blog/feed/"]),
-    ("bible", "Walking The Text",    ["https://walkingthetext.com/feed/"]),
-    ("bible", "Follow the Rabbi",    ["https://www.followtherabbi.com/feed",
-                                      "https://www.followtherabbi.com/feed/"]),
-    ("bible", "Danny the Digger",    ["https://www.dannythedigger.com/feed/",
-                                      "https://dannythedigger.com/feed/"]),
-    ("bible", "Naked Bible",         ["https://nakedbiblepodcast.com/feed/podcast/",
-                                      "https://nakedbiblepodcast.com/feed/"]),
-    ("bible", "ABR",                 ["https://biblearchaeology.org/feed",
-                                      "https://www.biblearchaeology.org/feed"]),
-    ("bible", "JUC",                 ["https://juc.edu/feed/"]),
-    ("bible", "Apologetics Canada",  ["https://apologeticscanada.com/feed/"]),
-    ("bible", "Biblical Arch. Soc.", ["https://www.biblicalarchaeology.org/feed/"]),
-    ("bible", "BiblePlaces",         ["https://blog.bibleplaces.com/feeds/posts/default?alt=rss",
-                                      "https://www.bibleplaces.com/blog/feed/"]),
-    ("bible", "Bible Arch. Report",  ["https://biblearchaeologyreport.com/feed/"]),
-    ("bible", "Times of Israel",     ["https://www.timesofisrael.com/feed/"]),
-    ("bible", "Jerusalem Post",      ["https://www.jpost.com/rss/rssfeedsfrontpage.aspx",
-                                      "https://www.jpost.com/rss/rssfeedsarchaeology"]),
-    ("bible", "Wycliffe",            ["https://www.wycliffe.org/feed",
-                                      "https://www.wycliffe.org/blog/feed"]),
-    ("bible", "illumiNations",       ["https://illuminations.bible/feed/"]),
-    ("bible", "Israel Antiquities",  ["https://www.antiquities.org.il/rss.aspx",
-                                      "https://www.antiquities.org.il/feed"]),
+    ("bible", "BibleProject",       ["https://bibleproject.com/blog/feed/",
+                                     "https://bibleproject.com/podcast/feed/",
+                                     "https://feeds.simplecast.com/6_bJu2Yw",
+                                     "https://bibleproject.com/rss/"]),
+    ("bible", "Walking The Text",   ["https://walkingthetext.com/feed/",
+                                     "https://walkingthetext.com/blog/feed/",
+                                     "https://walkingthetext.com/feed/podcast/"]),
+    ("bible", "Times of Israel",    ["https://www.timesofisrael.com/feed/",
+                                     "https://www.timesofisrael.com/topic/archaeology/feed/"]),
+    ("bible", "Follow the Rabbi",   ["https://www.followtherabbi.com/rss",
+                                     "https://www.followtherabbi.com/blog?format=rss",
+                                     "https://www.followtherabbi.com/news?format=rss"]),
+    ("bible", "JUC",                ["https://juc.edu/blog/feed/", "https://juc.edu/rss",
+                                     "https://www.juc.edu/feed/"]),
+    ("bible", "Israel Antiquities", ["https://www.antiquities.org.il/rss_eng.aspx",
+                                     "https://www.gov.il/api/rss/iaa"]),
 
-    # ---- Faith: Christian news, research, youth, global church ----
-    ("faith", "Religion Unplugged",  ["https://www.religionunplugged.com/news?format=rss"]),
-    ("faith", "Premier Christian",   ["https://premierchristian.news/feed",
-                                      "https://premierchristian.news/rss",
-                                      "https://www.premierchristian.news/feed"]),
-    ("faith", "Comment",             ["https://comment.org/feed/"]),
-    ("faith", "Faith Today",         ["https://www.faithtoday.ca/feed/",
-                                      "https://faithtoday.ca/feed/"]),
-    ("faith", "Pew Religion",        ["https://www.pewresearch.org/religion/feed/",
-                                      "https://www.pewresearch.org/feed/"]),
-    ("faith", "Gallup",              ["https://news.gallup.com/poll/rss.aspx",
-                                      "https://news.gallup.com/rss/rss.aspx"]),
-    ("faith", "Barna",               ["https://www.barna.com/feed/"]),
-    ("faith", "American Bible Soc.", ["https://www.americanbible.org/feed",
-                                      "https://news.americanbible.org/feed"]),
-    ("faith", "Lifeway Research",    ["https://research.lifeway.com/feed/"]),
-    ("faith", "PRRI",                ["https://www.prri.org/feed/"]),
-    ("faith", "Bible Society UK",    ["https://www.biblesociety.org.uk/feed/",
-                                      "https://www.biblesociety.org.uk/news/feed/"]),
-    ("faith", "Lausanne",            ["https://lausanne.org/feed",
-                                      "https://lausanne.org/feed/"]),
-    ("faith", "Open Doors",          ["https://www.opendoorsus.org/feed/",
-                                      "https://www.opendoorsus.org/christian-persecution/stories/feed/"]),
-    ("faith", "World Evangelical",   ["https://worldea.org/feed/"]),
-    ("faith", "Angus Reid",          ["https://angusreid.org/feed/"]),
-    ("faith", "Cardus",              ["https://www.cardus.ca/feed/",
-                                      "https://www.cardus.ca/news/feed/"]),
-    ("faith", "Canadian Bible Soc.", ["https://biblesociety.ca/feed/"]),
-    ("faith", "Axis",                ["https://axis.org/feed/",
-                                      "https://axis.org/blog/feed/"]),
-    ("faith", "OneHope",             ["https://onehope.net/feed/"]),
-    ("faith", "FEED",                ["https://feed.bible/feed/"]),
-    ("faith", "Missional Labs",      ["https://missionallabs.co/feed/"]),
-    ("faith", "Springtide",          ["https://springtideresearch.org/feed/"]),
-    ("faith", "Fuller Youth Inst.",  ["https://fulleryouthinstitute.org/feed",
-                                      "https://fulleryouthinstitute.org/blog/feed"]),
-    ("faith", "Youth Worker Comm.",  ["https://youthworker.community/feed/"]),
-    ("faith", "Church in Need",      ["https://www.churchinneed.org/feed/"]),
-    ("faith", "Intl Christian Conc", ["https://www.persecution.org/feed/"]),
-    ("faith", "Vatican News",        ["https://www.vaticannews.va/en.rss.xml"]),
-    ("faith", "OSV News",            ["https://www.osvnews.com/feed/"]),
-    ("faith", "ERLC",                ["https://erlc.com/feed/",
-                                      "https://www.erlc.com/feed/"]),
-    ("faith", "Trinity Forum",       ["https://www.ttf.org/feed/", "https://ttf.org/feed/"]),
+    ("faith", "PRRI",               ["https://www.prri.org/feed/",
+                                     "https://www.prri.org/research/feed/"]),
+    ("faith", "Premier Christian",  ["https://premierchristian.news/feed",
+                                     "https://premierchristian.news/en/news.rss",
+                                     "https://www.premier.org.uk/news/feed"]),
+    ("faith", "Open Doors",         ["https://www.opendoorsus.org/feed/",
+                                     "https://www.opendoorsus.org/christian-persecution/stories/feed/"]),
+    ("faith", "Bible Society UK",   ["https://www.biblesociety.org.uk/news/feed/",
+                                     "https://www.biblesociety.org.uk/explore-the-bible/feed/",
+                                     "https://www.biblesociety.org.uk/rss/"]),
+    ("faith", "Lausanne",           ["https://lausanne.org/content/feed",
+                                     "https://lausanne.org/about/blog/feed",
+                                     "https://lausanne.org/rss"]),
+    ("faith", "Faith Today",        ["https://www.faithtoday.ca/rss",
+                                     "https://www.faithtoday.ca/Blogs/feed",
+                                     "https://digital.faithtoday.ca/feed/"]),
+    ("faith", "Fuller Youth Inst.", ["https://fulleryouthinstitute.org/blog/rss",
+                                     "https://fulleryouthinstitute.org/articles/feed",
+                                     "https://fulleryouthinstitute.org/rss.xml"]),
+    ("faith", "Gallup",             ["https://news.gallup.com/rss.aspx",
+                                     "https://news.gallup.com/feed/rss.aspx",
+                                     "https://news.gallup.com/poll/rss.aspx?g_source=POLL"]),
+    ("faith", "Trinity Forum",      ["https://www.ttf.org/feed/?post_type=post",
+                                     "https://www.ttf.org/blog/feed/"]),
+    ("faith", "Missional Labs",     ["https://missionallabs.co/blog?format=rss",
+                                     "https://www.missionallabs.co/feed/"]),
+    ("faith", "Youth Worker Comm.", ["https://youthworker.community/blog?format=rss",
+                                     "https://www.youthworker.community/feed/"]),
+    ("faith", "World Evangelical",  ["https://worldea.org/news/feed/",
+                                     "https://worldea.org/yourls/feed/"]),
 
-    # ---- Top: major general news (free only) ----
-    ("top", "AP",                    ["https://apnews.com/hub/ap-top-news.rss",
-                                      "https://feedx.net/rss/ap.xml"]),
-    ("top", "Axios",                 ["https://api.axios.com/feed/"]),
-    ("top", "TIME",                  ["https://time.com/feed/"]),
-    ("top", "CBC",                   ["https://www.cbc.ca/webfeed/rss/rss-topstories"]),
-    ("top", "Reuters",               ["https://www.reutersagency.com/feed/",
-                                      "https://www.reuters.com/rssFeed/worldNews"]),
-    ("top", "Mo News",               ["https://monews.substack.com/feed",
-                                      "https://www.mo.news/feed"]),
-
-    # ---- Money & Tech ----
-    ("tech", "MIT Tech Review",      ["https://www.technologyreview.com/feed/"]),
-    ("tech", "Wired",                ["https://www.wired.com/feed/rss"]),
-    ("tech", "Popular Science",      ["https://www.popsci.com/feed/"]),
-    ("tech", "AI and Faith",         ["https://aiandfaith.org/feed/"]),
-    ("tech", "Humane Tech",          ["https://www.humanetech.com/feed",
-                                      "https://www.humanetech.com/news?format=rss"]),
+    ("tech", "Humane Tech",         ["https://www.humanetech.com/news?format=rss",
+                                     "https://www.humanetech.com/podcast?format=rss"]),
+    ("top",  "Mo News",             ["https://mo.news/feed/", "https://www.mo.news/rss",
+                                     "https://monews.beehiiv.com/feed"]),
 ]
 
 
-def probe(url):
-    """Return (n_items, sample_title) or raise."""
+def probe(url, ua):
     req = urllib.request.Request(url, headers={
-        "User-Agent": UA,
+        "User-Agent": ua,
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+        "Accept-Language": "en-US,en;q=0.9",
     })
     raw = urllib.request.urlopen(req, timeout=25, context=CTX).read()
     if not raw.strip():
         raise ValueError("empty body")
-    # strip a BOM / leading junk before the first tag
-    i = raw.find(b"<")
+    i = raw.find(b"<?xml")
+    if i < 0:
+        i = raw.find(b"<rss")
+    if i < 0:
+        i = raw.find(b"<feed")
     if i > 0:
         raw = raw[i:]
     root = ET.fromstring(raw)
-    items = root.findall(".//item") or root.findall(
-        ".//{http://www.w3.org/2005/Atom}entry")
+    items = (root.findall(".//item")
+             or root.findall(".//{http://www.w3.org/2005/Atom}entry"))
     if not items:
         raise ValueError("parsed but 0 items")
     t = ""
@@ -142,33 +112,36 @@ def probe(url):
 
 def run(row):
     section, name, urls = row
+    tried = []
     for u in urls:
-        try:
-            n, title = probe(u)
-            return (True, section, name, u, n, title)
-        except Exception as e:
-            last = "%s: %s" % (type(e).__name__, str(e)[:60])
-    return (False, section, name, urls[0], 0, last)
+        for label, ua in AGENTS:
+            try:
+                n, title = probe(u, ua)
+                return (True, section, name, u, label, n, title)
+            except Exception as e:
+                tried.append("%s [%s] %s" % (u, label, str(e)[:42]))
+            time.sleep(0.3)
+    return (False, section, name, urls[0], "", 0, " | ".join(tried[-3:]))
 
 
 def main():
-    with cf.ThreadPoolExecutor(max_workers=12) as ex:
+    with cf.ThreadPoolExecutor(max_workers=6) as ex:
         results = list(ex.map(run, CANDIDATES))
     ok = [r for r in results if r[0]]
     bad = [r for r in results if not r[0]]
     print("=" * 72)
-    print("WORKING (%d)" % len(ok))
+    print("RECOVERED (%d)" % len(ok))
     print("=" * 72)
-    for _, sec, name, u, n, title in sorted(ok, key=lambda r: (r[1], r[2])):
-        print("%-7s %-22s %-3d %s" % (sec, name, n, u))
-        print("%-7s %-22s     e.g. %s" % ("", "", title))
+    for _, sec, name, u, ua, n, title in sorted(ok, key=lambda r: (r[1], r[2])):
+        print("%-6s %-21s %-8s %-3d %s" % (sec, name, ua, n, u))
+        print("%-6s %-21s          e.g. %s" % ("", "", title))
     print()
     print("=" * 72)
-    print("FAILED (%d)" % len(bad))
+    print("STILL FAILING (%d)" % len(bad))
     print("=" * 72)
-    for _, sec, name, u, _, err in sorted(bad, key=lambda r: (r[1], r[2])):
-        print("%-7s %-22s %s" % (sec, name, u))
-        print("%-7s %-22s     %s" % ("", "", err))
+    for _, sec, name, u, _, _, err in sorted(bad, key=lambda r: (r[1], r[2])):
+        print("%-6s %-21s %s" % (sec, name, name))
+        print("    %s" % err)
     return 0
 
 
